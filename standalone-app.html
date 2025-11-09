@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IRS SEE Exam Prep - Standalone</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { font-family: system-ui, -apple-system, sans-serif; }
+        .message { margin-bottom: 1rem; padding: 1rem; border-radius: 0.5rem; }
+        .message-user { background-color: #1e40af; color: white; margin-left: 20%; }
+        .message-ai { background-color: #334155; color: white; margin-right: 20%; }
+        .message-system { background-color: #065f46; color: white; }
+        .lesson-item { padding: 0.75rem; margin: 0.5rem 0; border-radius: 0.375rem; cursor: pointer; }
+        .lesson-locked { background-color: #374151; color: #9ca3af; }
+        .lesson-active { background-color: #1e40af; color: white; }
+        .lesson-passed { background-color: #065f46; color: white; }
+        .btn { padding: 0.75rem 1.5rem; border-radius: 0.375rem; font-weight: 600; cursor: pointer; border: none; }
+        .btn-primary { background-color: #2563eb; color: white; }
+        .btn-primary:hover { background-color: #1d4ed8; }
+        .btn-secondary { background-color: #64748b; color: white; }
+        .btn-secondary:hover { background-color: #475569; }
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+        .hidden { display: none; }
+    </style>
+</head>
+<body class="bg-slate-900 text-slate-200">
+    <div class="flex h-screen">
+        <!-- Sidebar -->
+        <div class="w-80 bg-slate-800 border-r border-slate-700 overflow-y-auto p-4">
+            <h2 class="text-xl font-bold mb-4">Lesson Plan</h2>
+            <div id="lessonList"></div>
+            <button id="mockExamBtn" class="btn btn-secondary w-full mt-4">Start Mock Exam</button>
+        </div>
+
+        <!-- Main Content -->
+        <div class="flex-1 flex flex-col">
+            <!-- Header -->
+            <div class="bg-slate-800 border-b border-slate-700 p-4">
+                <div class="flex justify-between items-center">
+                    <div>
+                        <h1 class="text-2xl font-bold">IRS SEE Exam Prep Workflow</h1>
+                        <p class="text-sm text-slate-400" id="currentTopic">Select a lesson to begin</p>
+                    </div>
+                    <div class="flex gap-2 items-center">
+                        <span id="apiStatus" class="text-sm px-3 py-1 rounded-full hidden"></span>
+                        <button id="configApiBtn" class="btn btn-secondary text-sm">⚙️ Configure API</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Chat Area -->
+            <div id="chatArea" class="flex-1 overflow-y-auto p-4"></div>
+
+            <!-- Input Area -->
+            <div class="bg-slate-800 border-t border-slate-700 p-4">
+                <div class="flex gap-2 mb-2">
+                    <button id="startLessonBtn" class="btn btn-primary">Start Today's Lesson</button>
+                    <button id="nextLessonBtn" class="btn btn-secondary hidden">Next Lesson</button>
+                </div>
+                <div class="flex gap-2">
+                    <textarea id="userInput" class="flex-1 bg-slate-700 text-white p-3 rounded-lg resize-none" 
+                              rows="3" placeholder="Type your answer here..." disabled></textarea>
+                    <button id="sendBtn" class="btn btn-primary" disabled>Send</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        // Configuration
+        let API_KEY = localStorage.getItem('GEMINI_API_KEY') || '';
+
+        // Lesson Plan Data - All 50 Lessons
+        const LESSON_PLAN = [
+            { week: 1, day: 1, phase: 'Level 1 - Client Intake & Filing Foundations', topic: 'Client interview', description: 'Structured intake to gather', part: 'Part 1' },
+            { week: 1, day: 2, phase: 'Level 1 - Client Intake & Filing Foundations', topic: 'Filing status', description: 'Determine filing status', part: 'Part 1' },
+            { week: 1, day: 3, phase: 'Level 1 - Client Intake & Filing Foundations', topic: 'ACA intake', description: 'Premium Tax Credit', part: 'Part 1' },
+            { week: 1, day: 4, phase: 'Level 2 - Income & Property (Segment A)', topic: 'W-2 wages', description: 'Taxable wages, tips', part: 'Part 1' },
+            { week: 1, day: 5, phase: 'Level 2 - Income & Property (Segment A)', topic: 'Interest and dividends', description: 'Interest (1099-INT)', part: 'Part 1' },
+            { week: 2, day: 6, phase: 'Level 2 - Income & Property (Segment A)', topic: 'Self-employment', description: 'Report trade or business', part: 'Part 1' },
+            { week: 2, day: 7, phase: 'Level 2 - Income & Property (Segment A)', topic: 'Pass-through income', description: 'Schedule K-1', part: 'Part 1' },
+            { week: 2, day: 8, phase: 'Level 2 - Income & Property (Segment A)', topic: 'Retirement income', description: 'Taxation of retirement', part: 'Part 1' },
+            { week: 2, day: 9, phase: 'Level 2 - Income & Property (Segment A)', topic: 'Social Security/RRB', description: 'Taxability of Social Security', part: 'Part 1' },
+            { week: 2, day: 10, phase: 'Level 2 - Income & Property (Segment A)', topic: 'Other income', description: 'Other income sources', part: 'Part 1' },
+            { week: 3, day: 11, phase: 'Level 4 - Adjustments, Deductions & Credits', topic: 'Above-the-line', description: 'Above-the-line deductions', part: 'Part 1' },
+            { week: 3, day: 12, phase: 'Level 4 - Adjustments, Deductions & Credits', topic: 'Itemized vs standard', description: 'Effect of filing', part: 'Part 1' },
+            { week: 3, day: 13, phase: 'Level 4 - Adjustments, Deductions & Credits', topic: 'Credits I', description: 'Tax credits part 1', part: 'Part 1' },
+            { week: 3, day: 14, phase: 'Level 4 - Adjustments, Deductions & Credits', topic: 'Credits II', description: 'Tax credits part 2', part: 'Part 1' },
+            { week: 3, day: 15, phase: 'Level 4 - Adjustments, Deductions & Credits', topic: 'Tax computation', description: 'Tax computation methods', part: 'Part 1' },
+            { week: 4, day: 16, phase: 'Level 3 - Income & Property (Segment B)', topic: 'Basis fundamentals', description: 'Basis rules for property', part: 'Part 1' },
+            { week: 4, day: 17, phase: 'Level 3 - Income & Property (Segment B)', topic: 'Capital gains/losses', description: 'Capital gain/loss', part: 'Part 1' },
+            { week: 4, day: 18, phase: 'Level 3 - Income & Property (Segment B)', topic: 'Home sale (IRC §121)', description: 'Home sale exclusion', part: 'Part 1' },
+            { week: 4, day: 19, phase: 'Level 3 - Income & Property (Segment B)', topic: 'Royalties', description: 'Report royalties', part: 'Part 1' },
+            { week: 4, day: 20, phase: 'Level 3 - Income & Property (Segment B)', topic: 'Advising individuals', description: 'Advising the individual', part: 'Part 1' },
+            { week: 5, day: 21, phase: 'Level 5 - Specialized Individuals + Business', topic: 'Estate tax', description: 'Estate tax overview', part: 'Part 1' },
+            { week: 5, day: 22, phase: 'Level 5 - Specialized Individuals + Business', topic: 'Gift tax', description: 'Gift tax basics', part: 'Part 1' },
+            { week: 5, day: 23, phase: 'Level 5 - Specialized Individuals + Business', topic: 'International', description: 'Key international', part: 'Part 1' },
+            { week: 5, day: 24, phase: 'Level 5 - Specialized Individuals + Business', topic: 'Business entities', description: 'Comparison of entity types', part: 'Part 2' },
+            { week: 5, day: 25, phase: 'Level 5 - Specialized Individuals + Business', topic: 'Corporations', description: 'Corporation basics', part: 'Part 2' },
+            { week: 6, day: 26, phase: 'Level 6 - Entity Formation & Pass-Through', topic: 'Forming a corporation', description: 'IRC §351 transfers', part: 'Part 2' },
+            { week: 6, day: 27, phase: 'Level 6 - Entity Formation & Pass-Through', topic: 'S corporations', description: 'S corporation operations', part: 'Part 2' },
+            { week: 6, day: 28, phase: 'Level 6 - Entity Formation & Pass-Through', topic: 'Partnerships I', description: 'Partnership basics', part: 'Part 2' },
+            { week: 6, day: 29, phase: 'Level 6 - Entity Formation & Pass-Through', topic: 'Partnerships II', description: 'Partnership operations', part: 'Part 2' },
+            { week: 6, day: 30, phase: 'Level 6 - Entity Formation & Pass-Through', topic: 'Business income', description: 'Gross receipts', part: 'Part 2' },
+            { week: 7, day: 31, phase: 'Level 7 - Business Deductions & Assets', topic: 'Business expenses', description: 'Ordinary and necessary', part: 'Part 2' },
+            { week: 7, day: 32, phase: 'Level 7 - Business Deductions & Assets', topic: 'Business assets', description: 'Business asset rules', part: 'Part 2' },
+            { week: 7, day: 33, phase: 'Level 7 - Business Deductions & Assets', topic: 'Analysis', description: 'Business analysis', part: 'Part 2' },
+            { week: 7, day: 34, phase: 'Level 7 - Business Deductions & Assets', topic: 'Advising business', description: 'Advising the business', part: 'Part 2' },
+            { week: 7, day: 35, phase: 'Level 7 - Business Deductions & Assets', topic: 'Trust & estate income', description: 'Trust and estate income', part: 'Part 2' },
+            { week: 8, day: 36, phase: 'Level 8 - Specialized Business', topic: 'Exempt organizations', description: 'Qualification/maintenance', part: 'Part 2' },
+            { week: 8, day: 37, phase: 'Level 8 - Specialized Business', topic: 'Retirement plans', description: 'Retirement plans', part: 'Part 2' },
+            { week: 8, day: 38, phase: 'Level 8 - Specialized Business', topic: 'Farmers', description: 'Farm income', part: 'Part 2' },
+            { week: 8, day: 39, phase: 'Level 8 - Specialized Business', topic: 'Rental property', description: 'Rental real estate', part: 'Part 2' },
+            { week: 8, day: 40, phase: 'Level 9 - Representation Deep Dive', topic: 'Practice before IRS', description: 'Who may practice', part: 'Part 3' },
+            { week: 9, day: 41, phase: 'Level 9 - Representation Deep Dive', topic: 'Sanctionable acts', description: 'Sanctionable acts', part: 'Part 3' },
+            { week: 9, day: 42, phase: 'Level 9 - Representation Deep Dive', topic: 'Power of Attorney', description: 'Authority granted by Form 2848', part: 'Part 3' },
+            { week: 9, day: 43, phase: 'Level 9 - Representation Deep Dive', topic: 'Building the case', description: 'Identify issues', part: 'Part 3' },
+            { week: 9, day: 44, phase: 'Level 9 - Representation Deep Dive', topic: 'Financial situation', description: 'Evaluate ability to pay', part: 'Part 3' },
+            { week: 9, day: 45, phase: 'Level 9 - Representation Deep Dive', topic: 'Supporting docs', description: 'Substantiation, FOIA', part: 'Part 3' },
+            { week: 10, day: 46, phase: 'Level 10 - Collections, Audits & Appeals', topic: 'Collections', description: 'Collections process', part: 'Part 3' },
+            { week: 10, day: 47, phase: 'Level 10 - Collections, Audits & Appeals', topic: 'Penalties/interest', description: 'Penalty and interest', part: 'Part 3' },
+            { week: 10, day: 48, phase: 'Level 10 - Collections, Audits & Appeals', topic: 'Audits/examinations', description: 'Examination types', part: 'Part 3' },
+            { week: 10, day: 49, phase: 'Level 10 - Collections, Audits & Appeals', topic: 'Appeals', description: 'Appeals rights', part: 'Part 3' },
+            { week: 10, day: 50, phase: 'Level 10 - Collections, Audits & Appeals', topic: 'Filing process', description: 'Filing procedures', part: 'Part 3' }
+        ];
+
+        // State
+        let lessons = JSON.parse(localStorage.getItem('lessonProgress') || 'null') || 
+            LESSON_PLAN.map(l => ({ ...l, status: 'locked', score: 0, twistsCompleted: 0 }));
+        
+        let currentLessonIndex = 0;
+        let messages = [];
+        let appStatus = 'IDLE';
+        let currentScenario = null;
+
+        // API Configuration
+        function updateApiStatus() {
+            const statusEl = document.getElementById('apiStatus');
+            if (API_KEY) {
+                statusEl.textContent = '✓ API Connected';
+                statusEl.className = 'text-sm px-3 py-1 rounded-full bg-green-600 text-white';
+                statusEl.classList.remove('hidden');
+            } else {
+                statusEl.textContent = '⚠ No API Key';
+                statusEl.className = 'text-sm px-3 py-1 rounded-full bg-red-600 text-white';
+                statusEl.classList.remove('hidden');
+            }
+        }
+
+        function configureApiKey() {
+            const currentKey = API_KEY ? `Current: ${API_KEY.substring(0, 10)}...` : 'No key set';
+            const newKey = prompt(`Enter your Gemini API Key:\n\n${currentKey}\n\nGet your key at: https://aistudio.google.com/app/apikey`);
+            
+            if (newKey && newKey.trim()) {
+                API_KEY = newKey.trim();
+                localStorage.setItem('GEMINI_API_KEY', API_KEY);
+                updateApiStatus();
+                testApiConnection();
+            }
+        }
+
+        async function testApiConnection() {
+            try {
+                addMessage('system', 'Testing API connection...');
+                const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${API_KEY}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        contents: [{ parts: [{ text: 'Hello' }] }]
+                    })
+                });
+                
+                if (response.ok) {
+                    addMessage('system', '✅ API connection successful! You can now start lessons.');
+                } else {
+                    addMessage('system', '❌ API connection failed. Please check your API key.');
+                }
+            } catch (error) {
+                addMessage('system', `❌ API connection error: ${error.message}`);
+            }
+        }
+
+        // Initialize
+        function init() {
+            const firstLockedIndex = lessons.findIndex(l => l.status !== 'passed');
+            currentLessonIndex = firstLockedIndex === -1 ? lessons.length - 1 : firstLockedIndex;
+            
+            if (lessons[currentLessonIndex].status === 'locked') {
+                lessons[currentLessonIndex].status = 'active';
+            }
+            
+            renderLessons();
+            updateApiStatus();
+            
+            if (!API_KEY) {
+                addMessage('system', "Welcome to IRS SEE Exam Prep. Please configure your API key using the '⚙️ Configure API' button.");
+            } else {
+                addMessage('system', "Welcome to IRS SEE Exam Prep. Click 'Start Today's Lesson' to begin.");
+            }
+            saveProgress();
+        }
+
+        // Render Functions
+        function renderLessons() {
+            const list = document.getElementById('lessonList');
+            list.innerHTML = lessons.map((lesson, i) => `
+                <div class="lesson-item lesson-${lesson.status}" data-index="${i}">
+                    <div class="font-semibold">${lesson.topic}</div>
+                    <div class="text-sm opacity-75">${lesson.description}</div>
+                    <div class="text-xs mt-1">${lesson.status === 'passed' ? `✓ Score: ${lesson.score}%` : lesson.status}</div>
+                </div>
+            `).join('');
+
+            document.querySelectorAll('.lesson-item').forEach(el => {
+                el.addEventListener('click', () => selectLesson(parseInt(el.dataset.index)));
+            });
+
+            document.getElementById('currentTopic').textContent = lessons[currentLessonIndex].topic;
+        }
+
+        function addMessage(sender, text) {
+            messages.push({ id: Date.now(), sender, text });
+            const chatArea = document.getElementById('chatArea');
+            const msgDiv = document.createElement('div');
+            msgDiv.className = `message message-${sender}`;
+            msgDiv.innerHTML = text.replace(/\n/g, '<br>').replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+            chatArea.appendChild(msgDiv);
+            chatArea.scrollTop = chatArea.scrollHeight;
+        }
+
+        function selectLesson(index) {
+            if (index === currentLessonIndex) return;
+            
+            if (lessons[currentLessonIndex].status === 'active') {
+                lessons[currentLessonIndex].status = 'locked';
+            }
+            if (lessons[index].status !== 'passed') {
+                lessons[index].status = 'active';
+            }
+            
+            currentLessonIndex = index;
+            messages = [];
+            document.getElementById('chatArea').innerHTML = '';
+            addMessage('system', "Click 'Start Today's Lesson' when ready.");
+            renderLessons();
+            saveProgress();
+        }
+
+        // AI Functions
+        async function callGemini(prompt) {
+            const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${API_KEY}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    contents: [{ parts: [{ text: prompt }] }]
+                })
+            });
+            
+            if (!response.ok) throw new Error('API call failed');
+            const data = await response.json();
+            return data.candidates[0].content.parts[0].text;
+        }
+
+        async function startLesson() {
+            if (!API_KEY) {
+                addMessage('system', '❌ Please configure your API key first using the "⚙️ Configure API" button.');
+                return;
+            }
+
+            appStatus = 'GENERATING';
+            document.getElementById('startLessonBtn').disabled = true;
+            
+            const lesson = lessons[currentLessonIndex];
+            addMessage('system', `Starting: ${lesson.topic} - ${lesson.description}`);
+
+            try {
+                const scenarioPrompt = `Create a realistic tax scenario for: ${lesson.topic} - ${lesson.description}. 
+                Include a detailed scenario and a specific question a tax preparer needs to answer.
+                Format: **Scenario:**\\n[scenario]\\n\\n**Question:**\\n[question]`;
+                
+                const scenarioText = await callGemini(scenarioPrompt);
+                currentScenario = scenarioText;
+                
+                addMessage('ai', scenarioText);
+                addMessage('system', 'Please provide your answer based on IRS guidelines.');
+                
+                appStatus = 'AWAITING_ANSWER';
+                document.getElementById('userInput').disabled = false;
+                document.getElementById('sendBtn').disabled = false;
+            } catch (error) {
+                addMessage('system', `Error: ${error.message}. Please check your API key.`);
+                appStatus = 'IDLE';
+                document.getElementById('startLessonBtn').disabled = false;
+            }
+        }
+
+        async function evaluateAnswer(answer) {
+            appStatus = 'EVALUATING';
+            document.getElementById('userInput').disabled = true;
+            document.getElementById('sendBtn').disabled = true;
+
+            try {
+                const evalPrompt = `Evaluate this tax preparer's answer:
+                
+Scenario: ${currentScenario}
+
+Answer: ${answer}
+
+Provide:
+1. A score from 0-100
+2. What they did well
+3. What needs correction
+4. Key takeaways
+
+Format as:
+**Score: [number]%**
+**What you did well:**
+- [points]
+**Corrections:**
+- [points]
+**Key takeaways:**
+- [points]`;
+
+                const evaluation = await callGemini(evalPrompt);
+                addMessage('ai', evaluation);
+
+                const scoreMatch = evaluation.match(/Score:\s*(\d+)/);
+                const score = scoreMatch ? parseInt(scoreMatch[1]) : 0;
+
+                if (score >= 90) {
+                    const currentTwists = lessons[currentLessonIndex].twistsCompleted;
+                    if (currentTwists < 2) {
+                        addMessage('system', `Excellent! Score: ${score}%. Let's try a twist on this scenario.`);
+                        lessons[currentLessonIndex].twistsCompleted = currentTwists + 1;
+                        
+                        const twistPrompt = `Create a twist/variation on this scenario: ${currentScenario}. 
+                        Make it more complex or add a complication.`;
+                        currentScenario = await callGemini(twistPrompt);
+                        addMessage('ai', currentScenario);
+                        
+                        appStatus = 'AWAITING_ANSWER';
+                        document.getElementById('userInput').disabled = false;
+                        document.getElementById('sendBtn').disabled = false;
+                    } else {
+                        addMessage('system', `Congratulations! You've mastered this topic with ${score}%.`);
+                        lessons[currentLessonIndex].status = 'passed';
+                        lessons[currentLessonIndex].score = score;
+                        appStatus = 'TOPIC_PASSED';
+                        document.getElementById('nextLessonBtn').classList.remove('hidden');
+                    }
+                } else {
+                    addMessage('system', `Score: ${score}%. You need 90% to pass. Review the feedback and try again.`);
+                    addMessage('ai', currentScenario);
+                    appStatus = 'AWAITING_ANSWER';
+                    document.getElementById('userInput').disabled = false;
+                    document.getElementById('sendBtn').disabled = false;
+                }
+                
+                saveProgress();
+                renderLessons();
+            } catch (error) {
+                addMessage('system', `Error: ${error.message}`);
+                appStatus = 'AWAITING_ANSWER';
+                document.getElementById('userInput').disabled = false;
+                document.getElementById('sendBtn').disabled = false;
+            }
+        }
+
+        function nextLesson() {
+            const nextIndex = currentLessonIndex + 1;
+            if (nextIndex < lessons.length) {
+                currentLessonIndex = nextIndex;
+                if (lessons[nextIndex].status === 'locked') {
+                    lessons[nextIndex].status = 'active';
+                }
+                messages = [];
+                document.getElementById('chatArea').innerHTML = '';
+                addMessage('system', "Ready for the next challenge? Click 'Start Today's Lesson'.");
+                appStatus = 'IDLE';
+                document.getElementById('nextLessonBtn').classList.add('hidden');
+                document.getElementById('startLessonBtn').disabled = false;
+                renderLessons();
+                saveProgress();
+            } else {
+                addMessage('system', 'Congratulations! You have completed all lessons!');
+            }
+        }
+
+        function saveProgress() {
+            localStorage.setItem('lessonProgress', JSON.stringify(lessons));
+        }
+
+        // Event Listeners
+        document.getElementById('configApiBtn').addEventListener('click', configureApiKey);
+        document.getElementById('startLessonBtn').addEventListener('click', startLesson);
+        document.getElementById('nextLessonBtn').addEventListener('click', nextLesson);
+        document.getElementById('sendBtn').addEventListener('click', () => {
+            const input = document.getElementById('userInput');
+            const answer = input.value.trim();
+            if (answer) {
+                addMessage('user', answer);
+                input.value = '';
+                evaluateAnswer(answer);
+            }
+        });
+
+        document.getElementById('userInput').addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && e.ctrlKey) {
+                document.getElementById('sendBtn').click();
+            }
+        });
+
+        document.getElementById('mockExamBtn').addEventListener('click', () => {
+            alert('Mock exam feature coming soon!');
+        });
+
+        // Initialize app
+        init();
+    </script>
+</body>
+</html>

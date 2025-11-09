@@ -1,0 +1,99 @@
+╔═══════════════════════════════════════════════════════════════════╗
+║          IRS SEE EXAM PREP - STANDALONE APP QUICK START          ║
+╚═══════════════════════════════════════════════════════════════════╝
+
+📦 WHAT YOU HAVE:
+   • standalone-app.html - Complete learning app (just double-click!)
+   • All 50 IRS SEE exam lessons
+   • AI-powered scenario generation and evaluation
+   • Progress tracking saved in your browser
+
+🚀 HOW TO START:
+
+   1. GET API KEY (Free):
+      → Visit: https://aistudio.google.com/app/apikey
+      → Sign in with Google
+      → Click "Create API Key"
+      → Copy the key
+
+   2. OPEN THE APP:
+      → Double-click: standalone-app.html
+      → Opens in your default browser
+
+   3. CONFIGURE API:
+      → Click "⚙️ Configure API" button (top-right)
+      → Paste your API key
+      → Wait for "✅ API connection successful!" message
+      → Green badge shows "✓ API Connected"
+
+   4. START LEARNING:
+      → Click "Start Today's Lesson"
+      → Answer the tax scenario
+      → Get AI feedback
+      → Score 90%+ to pass
+
+💾 WHERE IS PROGRESS SAVED?
+
+   Your progress is saved in your browser's localStorage:
+   
+   Location: Browser data folder on your PC
+   Contains: 
+   • Lesson completion status
+   • Your scores
+   • Current position
+   • API key
+   
+   Important:
+   ✓ Stays on your computer (private & secure)
+   ✓ Survives browser restarts
+   ✓ Each browser has separate storage
+   ✗ Clearing browser data will reset progress
+   ✗ Won't sync across devices
+
+📊 LESSON STRUCTURE:
+
+   • 50 lessons total
+   • 3 parts: Individuals, Businesses, Representation
+   • Each lesson has 2 "twist" scenarios
+   • Need 90% to pass each lesson
+   
+   Status colors:
+   🔒 Gray = Locked (not yet available)
+   🔵 Blue = Active (currently working on)
+   ✅ Green = Passed (completed with 90%+)
+
+🔧 TROUBLESHOOTING:
+
+   API Not Working?
+   → Click "⚙️ Configure API" and re-enter key
+   → Check internet connection
+   → Verify key at: https://aistudio.google.com/
+
+   Progress Not Saving?
+   → Don't use Incognito/Private mode
+   → Check browser allows localStorage
+   → Try Chrome, Firefox, or Edge
+
+   Reset Everything?
+   → Press F12 (open console)
+   → Type: localStorage.clear()
+   → Press Enter
+   → Refresh page
+
+💡 TIPS:
+
+   • Be specific in your answers
+   • Include IRS code references
+   • Show calculations
+   • Press Ctrl+Enter to send answer quickly
+   • Review feedback carefully before retrying
+
+📞 NEED MORE HELP?
+
+   Read: STANDALONE-README.md (detailed instructions)
+   
+   Full React App: npm run dev (for all features)
+
+═══════════════════════════════════════════════════════════════════
+
+Good luck on your IRS SEE exam! 🎓
